@@ -1,0 +1,24 @@
+# stream_dsd (DSD block parser) against its specification (common/formal/stream_dsd_fv.vh), with dsd_core and dsd_pcm replaced by
+# their interface contracts (stream_dsd_stubs.v): sby -f stream_dsd.sby
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+prove: depth 10
+cover: mode cover
+cover: depth 72
+
+[engines]
+smtbmc bitwuzla
+
+[script]
+read_verilog -formal -sv -D FORMAL -I . stream_dsd.v stream_dsd_stubs.v
+chparam -set FIFO_AW 6 stream_dsd
+prep -top stream_dsd
+
+[files]
+../rtl/dsd/stream_dsd.v
+stream_dsd_stubs.v
+stream_dsd_fv.vh

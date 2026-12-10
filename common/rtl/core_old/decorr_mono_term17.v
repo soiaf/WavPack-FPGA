@@ -1,0 +1,263 @@
+// SPDX-License-Identifier: BSD-3-Clause
+// decorr_mono_term17.v   WavPack term 17 mono decorrelation pass
+//
+//   sam = 2*s[0] - s[1];  s[1] = s[0]
+//   s[0] = ((weight*sam + 512) >>> 10) + in
+//   if (sam != 0 && in != 0) weight += ((sam ^ in) < 0) ? -delta : +delta
+//   out = s[0]
+//
+// Mono: one channel (A), direct sample addressing, one read and one write per sample; terms -1/-2/-3 do not exist for mono.
+//
+// Interface: host_wr_* / host_rd_* load and read back the state and samples (interleaved A,B,A,B addressing, only while !busy);
+// mem_* is the port to the shared sample buffer through decorr_mem_arbiter (one read and one write per sample, in place).
+// Every req/ready boundary has a one-cycle done state (reference 15.3).
+// Pass (for 75 MHz timing): a streaming run on bram_sample_port's streaming side, 3 clocks per sample: predict (registered), multiply, add.
+// The product is registered (multiply and add in separate clocks) so the update path fits 75 MHz. Per word read in cycle t:
+// t+2 data, t+3, t+4 the later steps; the write-back goes out the clock after its step. mem_* is used only for host loads
+// (the SDRAM sample buffer option is not supported).
+// Design notes: reference manual 8.1 and 15.19.
+
+module decorr_mono_term17 #(
+    parameter SAMPLE_WIDTH       = 32,
+    parameter WEIGHT_WIDTH       = 16,
+    parameter MAX_SAMPLES        = 4096,
+    parameter LOGICAL_ADDR_WIDTH = 22,
+    parameter BASE_ADDR          = 0,
+    parameter STREAM             = 1   // must be 1 (kept for the instance parameter)
+                                           // shared sample-buffer base address; 0 is right because only one core runs at a time
+) (
+    input  wire                         clk,
+    input  wire                         rst_n,
+
+    input  wire                         start,
+    input  wire [15:0]                  sample_count,
+    output reg                          done,
+    output reg                          busy,
+
+    input  wire signed [WEIGHT_WIDTH-1:0] delta,
+    input  wire signed [WEIGHT_WIDTH-1:0] weight_A_in,
+    input  wire signed [SAMPLE_WIDTH-1:0] samples_A0_in,
+    input  wire signed [SAMPLE_WIDTH-1:0] samples_A1_in,
+
+    output reg  signed [WEIGHT_WIDTH-1:0] weight_A_out,
+    output reg  signed [SAMPLE_WIDTH-1:0] samples_A0_out,
+    output reg  signed [SAMPLE_WIDTH-1:0] samples_A1_out,
+
+    // Host load (req/ready handshake); only while !busy.
+    input  wire                         host_wr_req,
+    input  wire [$clog2(MAX_SAMPLES)-1:0] host_wr_addr,
+    input  wire signed [SAMPLE_WIDTH-1:0] host_wr_data,
+    output reg                          host_wr_ready,
+
+    // Host read-back (req/valid handshake); only while !busy.
+    input  wire                          host_rd_req,
+    input  wire [$clog2(MAX_SAMPLES)-1:0] host_rd_addr,
+    output reg                            host_rd_valid,
+    output reg  signed [SAMPLE_WIDTH-1:0] host_rd_data,
+
+    // Shared sample-buffer port (through decorr_mem_arbiter).
+    output reg                              mem_req,
+    output reg                              mem_wr_en,
+    output reg  [LOGICAL_ADDR_WIDTH-1:0]    mem_addr,
+    output reg  signed [SAMPLE_WIDTH-1:0]   mem_wr_data,
+    input  wire                             mem_ready,
+    input  wire                             mem_rd_valid,
+    input  wire signed [SAMPLE_WIDTH-1:0]   mem_rd_data,
+
+    // Streaming side of bram_sample_port: read data arrives 2 clocks after s_rd_en / s_rd_addr.
+    output reg                              s_rd_en,
+    output reg  [LOGICAL_ADDR_WIDTH-1:0]    s_rd_addr,
+    input  wire                             s_rd_valid,
+    input  wire signed [SAMPLE_WIDTH-1:0]   s_rd_data,
+    output reg                              s_wr_en,
+    output reg  [LOGICAL_ADDR_WIDTH-1:0]    s_wr_addr,
+    output reg  signed [SAMPLE_WIDTH-1:0]   s_wr_data
+);
+
+    localparam ADDR_WIDTH = $clog2(MAX_SAMPLES);
+
+    localparam S_IDLE         = 3'd0,
+               S_HOST_WR_WAIT = 3'd1,
+               S_HOST_RD_WAIT = 3'd2,
+               S_STREAM   = 3'd3,
+               S_READ_WAIT    = 3'd4,
+               S_COMPUTE      = 3'd5,
+               S_WRITE_ISSUE  = 3'd6,
+               S_WRITE_WAIT   = 3'd7;
+    localparam S_DONE = 4'd8;
+    // One-cycle done state: a registered host can drop its request before S_IDLE looks again (reference 15.3).
+    localparam S_HOST_DONE = 4'd9;
+
+    reg [3:0] state;
+
+    reg [ADDR_WIDTH-1:0]          fsm_addr;
+    reg signed [SAMPLE_WIDTH-1:0] in_A_reg;
+    reg signed [SAMPLE_WIDTH-1:0] pending_A0;
+
+    reg signed [WEIGHT_WIDTH-1:0] weight_A;
+    reg signed [SAMPLE_WIDTH-1:0] samples_A0, samples_A1;
+    // Streaming run: slot / pair counters, write count and the per-word tag pipeline (i0 address out .. i4).
+    reg [2:0]      sl;
+    reg [ADDR_WIDTH:0]       pj, pj_last;
+    reg [ADDR_WIDTH+1:0]     wr_cnt, w_last;
+    reg                rd_go;
+    reg                i0_v, i1_v, i2_v, i3_v, i4_v;
+    reg                i0_b, i1_b, i2_b, i3_b, i4_b;      // channel: 0 = A, 1 = B
+    reg [ADDR_WIDTH+1:0]     i0_a, i1_a, i2_a, i3_a, i4_a;      // word address (without BASE_ADDR)
+
+    reg [ADDR_WIDTH:0] idx;
+    reg [15:0]         total;
+
+    // Prediction register (predict step).
+    reg signed [SAMPLE_WIDTH+1:0] sam_A_reg;
+
+    wire signed [SAMPLE_WIDTH+1:0] sam_A = ($signed(samples_A0) * 2) - samples_A1;
+    wire signed [SAMPLE_WIDTH+WEIGHT_WIDTH+3:0] mul_A = weight_A * sam_A_reg;
+    reg  signed [SAMPLE_WIDTH+WEIGHT_WIDTH+3:0] product_A;
+    wire signed [SAMPLE_WIDTH+3:0] acc_A = (product_A + 512) >>> 10;
+    wire signed [SAMPLE_WIDTH-1:0] new_A0 = acc_A + in_A_reg;
+    wire sign_differs_A = (sam_A_reg[SAMPLE_WIDTH+1] ^ in_A_reg[SAMPLE_WIDTH-1]);
+
+    wire [LOGICAL_ADDR_WIDTH-1:0] addr = BASE_ADDR + fsm_addr;
+
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            state         <= S_IDLE;
+            busy          <= 1'b0;
+            done          <= 1'b0;
+            host_wr_ready <= 1'b0;
+            host_rd_valid <= 1'b0;
+            fsm_addr      <= 0;
+            mem_req       <= 1'b0;
+            mem_wr_en     <= 1'b0;
+            mem_addr      <= 0;
+            mem_wr_data   <= 0;
+            s_rd_en       <= 1'b0;
+            s_rd_addr     <= 0;
+            s_wr_en       <= 1'b0;
+            s_wr_addr     <= 0;
+            s_wr_data     <= 0;
+            rd_go         <= 1'b0;
+            i0_v <= 1'b0; i1_v <= 1'b0; i2_v <= 1'b0; i3_v <= 1'b0; i4_v <= 1'b0;
+        end else begin
+            done          <= 1'b0;
+            host_wr_ready <= 1'b0;
+            host_rd_valid <= 1'b0;
+            mem_req       <= 1'b0;
+            s_rd_en       <= 1'b0;
+            s_wr_en       <= 1'b0;
+
+            case (state)
+                S_IDLE: begin
+                    if (start) begin
+                        weight_A   <= weight_A_in;
+                        samples_A0 <= samples_A0_in;
+                        samples_A1 <= samples_A1_in;
+                        idx        <= 0;
+                        total      <= sample_count;
+                        sl <= 0; pj <= 0; pj_last <= sample_count[ADDR_WIDTH:0] - 1'b1; rd_go <= 1'b1;
+                        wr_cnt <= 0; w_last <= sample_count[ADDR_WIDTH:0] - 1'b1;
+                        i0_v <= 1'b0; i1_v <= 1'b0; i2_v <= 1'b0; i3_v <= 1'b0; i4_v <= 1'b0;
+                        busy       <= 1'b1;
+                        if (sample_count == 0) begin
+                            state <= S_DONE;
+                        end else begin
+                            fsm_addr <= 0;
+                            state    <= S_STREAM;
+                        end
+                    end else if (host_wr_req) begin
+                        mem_req     <= 1'b1;
+                        mem_wr_en   <= 1'b1;
+                        mem_addr    <= BASE_ADDR + host_wr_addr;
+                        mem_wr_data <= host_wr_data;
+                        state       <= S_HOST_WR_WAIT;
+                    end else if (host_rd_req) begin
+                        mem_req   <= 1'b1;
+                        mem_wr_en <= 1'b0;
+                        mem_addr  <= BASE_ADDR + host_rd_addr;
+                        state     <= S_HOST_RD_WAIT;
+                    end
+                end
+
+                S_HOST_WR_WAIT: begin
+                    if (!mem_ready) begin
+                        mem_req <= 1'b1;
+                    end else begin
+                        host_wr_ready <= 1'b1;
+                        state         <= S_HOST_DONE;
+                    end
+                end
+
+                S_HOST_RD_WAIT: begin
+                    if (!mem_ready) begin
+                        mem_req <= 1'b1;
+                    end else begin
+                        host_rd_valid <= 1'b1;
+                        host_rd_data  <= mem_rd_data;
+                        state         <= S_HOST_DONE;
+                    end
+                end
+
+                S_HOST_DONE: begin
+                    state <= S_IDLE;
+                end
+
+                S_STREAM: begin
+                    // Issue: slot pattern A idle idle per sample.
+                    i0_v <= 1'b0;
+                    if (rd_go) begin
+                        sl <= (sl == 2) ? 0 : sl + 1'b1;
+                        if (sl == 2) begin pj <= pj + 1'b1; if (pj == pj_last) rd_go <= 1'b0; end
+                        if (sl == 0) begin
+                            s_rd_en <= 1'b1; s_rd_addr <= BASE_ADDR + pj;
+                            i0_v <= 1'b1; i0_b <= 1'b0; i0_a <= pj;
+                        end
+                    end
+
+                    i1_v <= i0_v; i1_b <= i0_b; i1_a <= i0_a;
+                    i2_v <= i1_v; i2_b <= i1_b; i2_a <= i1_a;
+                    i3_v <= i2_v; i3_b <= i2_b; i3_a <= i2_a;
+                    i4_v <= i3_v; i4_b <= i3_b; i4_a <= i3_a;
+
+                    // A, data (i2)
+                    if (i2_v) begin
+                        in_A_reg <= s_rd_data;
+                        sam_A_reg <= sam_A;
+                    end
+
+                    // A, step 3 (i3)
+                    if (i3_v) begin
+                        product_A <= mul_A;
+                    end
+
+                    // A, step 4 (i4)
+                    if (i4_v) begin
+                        samples_A1 <= samples_A0;
+                        samples_A0 <= new_A0;
+                        if (sam_A_reg != 0 && in_A_reg != 0) begin
+                            if (sign_differs_A) weight_A <= weight_A - delta;
+                            else                weight_A <= weight_A + delta;
+                        end
+                        s_wr_en   <= 1'b1;
+                        s_wr_addr <= BASE_ADDR + i4_a;
+                        s_wr_data <= new_A0;
+                        wr_cnt    <= wr_cnt + 1'b1;
+                        if (wr_cnt == w_last) state <= S_DONE;
+                    end
+                end
+
+                S_DONE: begin
+                    weight_A_out   <= weight_A;
+                    samples_A0_out <= samples_A0;
+                    samples_A1_out <= samples_A1;
+                    busy  <= 1'b0;
+                    done  <= 1'b1;
+                    state <= S_IDLE;
+                end
+
+                default: state <= S_IDLE;
+            endcase
+        end
+    end
+
+endmodule

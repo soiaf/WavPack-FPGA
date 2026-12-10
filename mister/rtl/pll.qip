@@ -1,0 +1,3 @@
+# SPDX-License-Identifier: BSD-3-Clause
+# pll.qip -- read by sys/pll_q17.qip (the framework expects rtl/pll.qip): the core PLL (rtl/pll.v, altera_pll in direct mode).
+set_global_assignment -name VERILOG_FILE rtl/pll.v

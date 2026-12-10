@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: BSD-3-Clause
+// gamepad_test.cst -- Tang Console 138K: test 4 (USB-A ports). Pins of the USB-A ports from TangCore's Console constraints
+// (nand2mario; "usb1 is on the left"); the board has the host pull-downs (15K) on D+ / D-, so none here.
+IO_LOC "sys_clk" V22;
+IO_PORT "sys_clk" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
+IO_LOC "usb1_dp" H13;
+IO_PORT "usb1_dp" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
+IO_LOC "usb1_dn" G13;
+IO_PORT "usb1_dn" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
+IO_LOC "usb2_dp" M15;
+IO_PORT "usb2_dp" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
+IO_LOC "usb2_dn" M16;
+IO_PORT "usb2_dn" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
+IO_LOC "tmds_clk_p" G15,G16;
+IO_PORT "tmds_clk_p" IO_TYPE=LVCMOS33D PULL_MODE=NONE;
+IO_LOC "tmds_d_p[0]" J14,H14;
+IO_PORT "tmds_d_p[0]" IO_TYPE=LVCMOS33D PULL_MODE=NONE;
+IO_LOC "tmds_d_p[1]" J15,H15;
+IO_PORT "tmds_d_p[1]" IO_TYPE=LVCMOS33D PULL_MODE=NONE;
+IO_LOC "tmds_d_p[2]" K17,J17;
+IO_PORT "tmds_d_p[2]" IO_TYPE=LVCMOS33D PULL_MODE=NONE;

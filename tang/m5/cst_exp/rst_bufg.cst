@@ -1,0 +1,3 @@
+// SPDX-License-Identifier: BSD-3-Clause
+// Experiment: the main reset (about 20k flip-flops, synchronous reset pins and some logic) on a global clock wire.
+CLOCK_LOC "rst_m[2]" BUFG = SR|LOGIC;

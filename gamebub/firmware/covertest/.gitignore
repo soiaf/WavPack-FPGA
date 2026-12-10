@@ -1,0 +1,7 @@
+covertest
+tjpgd.c
+tjpgd.h
+*.ppm
+*.jpg
+*.png
+*.bin

@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: BSD-3-Clause
+// tang_m5.cst -- Tang Console 138K pins for the M5 player (from nand2mario's TangCore console.cst; PMOD0 order from the tone test)
+IO_LOC "sys_clk" V22;
+IO_PORT "sys_clk" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
+IO_LOC "key0" AA13;
+IO_PORT "key0" IO_TYPE=LVCMOS33 PULL_MODE=UP BANK_VCCIO=3.3;
+IO_LOC "key1" AB13;
+IO_PORT "key1" IO_TYPE=LVCMOS33 PULL_MODE=UP BANK_VCCIO=3.3;
+
+// UART to the BL616
+IO_LOC "uart_rx" V14;
+IO_PORT "uart_rx" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+IO_LOC "uart_tx" U15;
+IO_PORT "uart_tx" IO_TYPE=LVCMOS33;
+
+// Pmod I2S2 on PMOD0, top row (layout A of the tone test): IO0 MCLK, IO2 LRCK, IO4 BCK, IO6 SDIN
+IO_LOC "i2s_mclk" V18;
+IO_PORT "i2s_mclk" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
+IO_LOC "i2s_lrck" G21;
+IO_PORT "i2s_lrck" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
+IO_LOC "i2s_bck" F18;
+IO_PORT "i2s_bck" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
+IO_LOC "i2s_din" C22;
+IO_PORT "i2s_din" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
+
+// The same I2S signals on PMOD1, layout A (IO0 MCLK, IO2 LRCK, IO4 BCK, IO6 SDIN): the tone test drives both connectors, so it
+// does not show which one the DAC is on
+IO_LOC "i2s1_mclk" W19;
+IO_PORT "i2s1_mclk" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
+IO_LOC "i2s1_lrck" F19;
+IO_PORT "i2s1_lrck" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
+IO_LOC "i2s1_bck" E22;
+IO_PORT "i2s1_bck" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
+IO_LOC "i2s1_din" E21;
+IO_PORT "i2s1_din" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
+
+// SDRAM module on the 40-pin header (Tang SDRAM v1.2, 32 MB)
+IO_LOC "sdram_dq[0]" E14;
+IO_PORT "sdram_dq[0]" IO_TYPE=LVCMOS33;
+IO_LOC "sdram_dq[1]" E13;
+IO_PORT "sdram_dq[1]" IO_TYPE=LVCMOS33;
+IO_LOC "sdram_dq[2]" C15;
+IO_PORT "sdram_dq[2]" IO_TYPE=LVCMOS33;
+IO_LOC "sdram_dq[3]" C14;
+IO_PORT "sdram_dq[3]" IO_TYPE=LVCMOS33;
+IO_LOC "sdram_dq[4]" B13;
+IO_PORT "sdram_dq[4]" IO_TYPE=LVCMOS33;
+IO_LOC "sdram_dq[5]" C13;
+IO_PORT "sdram_dq[5]" IO_TYPE=LVCMOS33;
+IO_LOC "sdram_dq[6]" A14;
+IO_PORT "sdram_dq[6]" IO_TYPE=LVCMOS33;
+IO_LOC "sdram_dq[7]" A13;
+IO_PORT "sdram_dq[7]" IO_TYPE=LVCMOS33;
+IO_LOC "sdram_dq[8]" B21;
+IO_PORT "sdram_dq[8]" IO_TYPE=LVCMOS33;
+IO_LOC "sdram_dq[9]" A21;
+IO_PORT "sdram_dq[9]" IO_TYPE=LVCMOS33;
+IO_LOC "sdram_dq[10]" B20;
+IO_PORT "sdram_dq[10]" IO_TYPE=LVCMOS33;
+IO_LOC "sdram_dq[11]" A20;
+IO_PORT "sdram_dq[11]" IO_TYPE=LVCMOS33;
+IO_LOC "sdram_dq[12]" A15;
+IO_PORT "sdram_dq[12]" IO_TYPE=LVCMOS33;
+IO_LOC "sdram_dq[13]" A16;
+IO_PORT "sdram_dq[13]" IO_TYPE=LVCMOS33;
+IO_LOC "sdram_dq[14]" B15;
+IO_PORT "sdram_dq[14]" IO_TYPE=LVCMOS33;
+IO_LOC "sdram_dq[15]" B16;
+IO_PORT "sdram_dq[15]" IO_TYPE=LVCMOS33;
+IO_LOC "sdram_addr[0]" D19;
+IO_PORT "sdram_addr[0]" IO_TYPE=LVCMOS33;
+IO_LOC "sdram_addr[1]" E19;
+IO_PORT "sdram_addr[1]" IO_TYPE=LVCMOS33;
+IO_LOC "sdram_addr[2]" C19;
+IO_PORT "sdram_addr[2]" IO_TYPE=LVCMOS33;
+IO_LOC "sdram_addr[3]" C18;
+IO_PORT "sdram_addr[3]" IO_TYPE=LVCMOS33;
+IO_LOC "sdram_addr[4]" E16;
+IO_PORT "sdram_addr[4]" IO_TYPE=LVCMOS33;
+IO_LOC "sdram_addr[5]" D15;
+IO_PORT "sdram_addr[5]" IO_TYPE=LVCMOS33;
+IO_LOC "sdram_addr[6]" D14;
+IO_PORT "sdram_addr[6]" IO_TYPE=LVCMOS33;
+IO_LOC "sdram_addr[7]" A19;
+IO_PORT "sdram_addr[7]" IO_TYPE=LVCMOS33;
+IO_LOC "sdram_addr[8]" A18;
+IO_PORT "sdram_addr[8]" IO_TYPE=LVCMOS33;
+IO_LOC "sdram_addr[9]" C17;
+IO_PORT "sdram_addr[9]" IO_TYPE=LVCMOS33;
+IO_LOC "sdram_addr[10]" D20;
+IO_PORT "sdram_addr[10]" IO_TYPE=LVCMOS33;
+IO_LOC "sdram_addr[11]" D17;
+IO_PORT "sdram_addr[11]" IO_TYPE=LVCMOS33;
+IO_LOC "sdram_addr[12]" B18;
+IO_PORT "sdram_addr[12]" IO_TYPE=LVCMOS33;
+IO_LOC "sdram_ba[0]" F15;
+IO_PORT "sdram_ba[0]" IO_TYPE=LVCMOS33;
+IO_LOC "sdram_ba[1]" C20;
+IO_PORT "sdram_ba[1]" IO_TYPE=LVCMOS33;
+IO_LOC "sdram_dqm[0]" F14;
+IO_PORT "sdram_dqm[0]" IO_TYPE=LVCMOS33;
+IO_LOC "sdram_dqm[1]" F13;
+IO_PORT "sdram_dqm[1]" IO_TYPE=LVCMOS33;
+IO_LOC "sdram_clk" B17;
+IO_PORT "sdram_clk" IO_TYPE=LVCMOS33;
+IO_LOC "sdram_we_n" D16;
+IO_PORT "sdram_we_n" IO_TYPE=LVCMOS33;
+IO_LOC "sdram_ras_n" F16;
+IO_PORT "sdram_ras_n" IO_TYPE=LVCMOS33;
+IO_LOC "sdram_cas_n" E17;
+IO_PORT "sdram_cas_n" IO_TYPE=LVCMOS33;
+IO_LOC "sdram_cs_n" F21;
+IO_PORT "sdram_cs_n" IO_TYPE=LVCMOS33;
+
+// USB-C port marked FPGA (Console schematic V32001B, "USB Soft Device"; bank 3 is 3.3 V): the player's link (LINK_USB = 1)
+IO_LOC "usb_dp" J19;
+IO_PORT "usb_dp" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8;
+IO_LOC "usb_dn" H19;
+IO_PORT "usb_dn" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8;
+IO_LOC "usb_pu" M17;
+IO_PORT "usb_pu" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8;
+// the high-speed soft PHY's receiver / termination pins on the same lines: inputs, no pull (unused at full speed)
+IO_LOC "usb_rxdp_p" H17;
+IO_PORT "usb_rxdp_p" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
+IO_LOC "usb_rxdp_n" H18;
+IO_PORT "usb_rxdp_n" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
+IO_LOC "usb_rxdn_p" H20;
+IO_PORT "usb_rxdn_p" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
+IO_LOC "usb_rxdn_n" G20;
+IO_PORT "usb_rxdn_n" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
+IO_LOC "usb_term_p" J16;
+IO_PORT "usb_term_p" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
+IO_LOC "usb_term_n" AB16;
+IO_PORT "usb_term_n" IO_TYPE=LVCMOS33 PULL_MODE=NONE;

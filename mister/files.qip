@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: BSD-3-Clause
+# files.qip -- the WavPack player's files. Paths from this folder (mister/) into the rest of the repository.
+set_global_assignment -name VERILOG_FILE       rtl/wv_defines.v
+set_global_assignment -name VERILOG_FILE       rtl/ddr_link.v
+set_global_assignment -name VERILOG_FILE       rtl/i2s_rx.v
+set_global_assignment -name VERILOG_FILE       rtl/video_640.v
+set_global_assignment -name VERILOG_FILE       rtl/kbd_pad.v
+set_global_assignment -name VERILOG_FILE       rtl/ddr_arb.v
+set_global_assignment -name VERILOG_FILE       rtl/cover_ddr.v
+foreach f {m5_core m5_play audio_sink5 audio_jack audio_ring crc32_frame i2s_tx_ce stream_decoder stream_frame_rx sd_ref sd_spi
+           stream_byte_fifo3 stream_byte_fifo_sd sdram_byte_port stream_desc_q cfg_queue stream_status_tx stream_sample_fifo
+           stream_samples_tx stream_bd_tx async_fifo} {
+    set_global_assignment -name VERILOG_FILE   ../common/rtl/$f.v
+}
+foreach f {stream_dsd dsd_core dsd_hfilt dsd_pcm dsd_pcm_rom dsd_sink} {
+    set_global_assignment -name VERILOG_FILE   ../common/rtl/dsd/$f.v
+}
+foreach f {decorr_stage gw_bitreader gw_decoder_common gw_decorr_pipe gw_postproc gw_postproc_stream} {
+    set_global_assignment -name VERILOG_FILE   ../common/rtl/core/$f.v
+}
+set_global_assignment -name VERILOG_FILE       ../tang/m5/text_frames.v
+set_global_assignment -name VERILOG_FILE       ../tang/bl616_link/text_term.v
+set_global_assignment -name VERILOG_FILE       ../tang/bl616_link/font8x16.v
+set_global_assignment -name SDC_FILE           WavPack.sdc
+set_global_assignment -name SYSTEMVERILOG_FILE WavPack.sv

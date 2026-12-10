@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: BSD-3-Clause
+[package]
+name = "wvdec"
+version = "0.1.0"
+edition = "2021"
+description = "The WavPack FPGA player's decoder (a port of common/wvdec/wvdec.c): .wv (+ .wvc) to WAV, DSD to WAV or DSF"
+license = "BSD-3-Clause"
+
+[dependencies]
+
+[profile.release]
+opt-level = 3

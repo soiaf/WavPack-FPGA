@@ -1,0 +1,8 @@
+// SPDX-License-Identifier: BSD-3-Clause
+// Experiment: keep the five nets the router put on long wires (LW) on ordinary routing instead (CLOCK_LOC ... LOCAL_CLOCK,
+// SUG1018 section 2.7). Names as the PnR report lists them.
+CLOCK_LOC "rst_m[2]" LOCAL_CLOCK;
+CLOCK_LOC "u_core/u_dec/c0m0_31_8" LOCAL_CLOCK;
+CLOCK_LOC "u_core/u_dec/u_core/n14358_4" LOCAL_CLOCK;
+CLOCK_LOC "u_core/u_dec/u_core/n14402_9" LOCAL_CLOCK;
+CLOCK_LOC "u_core/u_dec/u_core/u_entropy/c0_median0_out_31_4" LOCAL_CLOCK;

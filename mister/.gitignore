@@ -1,0 +1,19 @@
+# MiSTer framework (fetched by setup_sys.py) and Quartus output
+sys/
+db/
+incremental_db/
+output_files/
+greybox_tmp/
+qdb/
+build_id.v
+*.qws
+*.rpt
+*.summary
+*.done
+*.smsg
+*.jdi
+*.sld
+*.pin
+*.cdf
+c5_pin_model_dump.txt
+PLLJ_PLLSPE_INFO.txt

@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: BSD-3-Clause
+// tang_usb_test.cst -- Tang Console 138K, USB full-speed link test (pins from the Console schematic V32001B)
+IO_LOC "sys_clk" V22;
+IO_PORT "sys_clk" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
+
+// USB-C port marked FPGA: D+ / D- (47.5 ohm series), the 1.5 kohm D+ pull-up control
+IO_LOC "usb_dp" J19;
+IO_PORT "usb_dp" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8;
+IO_LOC "usb_dn" H19;
+IO_PORT "usb_dn" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8;
+IO_LOC "usb_pu" M17;
+IO_PORT "usb_pu" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8;
+
+// The high-speed soft PHY's receiver and termination pins on the same lines: inputs, no pull (not used at full speed)
+IO_LOC "usb_rxdp_p" H17;
+IO_PORT "usb_rxdp_p" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
+IO_LOC "usb_rxdp_n" H18;
+IO_PORT "usb_rxdp_n" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
+IO_LOC "usb_rxdn_p" H20;
+IO_PORT "usb_rxdn_p" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
+IO_LOC "usb_rxdn_n" G20;
+IO_PORT "usb_rxdn_n" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
+IO_LOC "usb_term_p" J16;
+IO_PORT "usb_term_p" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
+IO_LOC "usb_term_n" AB16;
+IO_PORT "usb_term_n" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
+
+// status line to the BL616 (115200 baud, COM "USB Serial Converter B")
+IO_LOC "uart_tx" U15;
+IO_PORT "uart_tx" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8;

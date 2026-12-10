@@ -1,0 +1,586 @@
+SPDX-License-Identifier: GPL-3.0-only
+Game Bub firmware (github.com/elipsitz/gamebub v1.1.0) changes for the WavPack player, applied by gamebub/build_firmware.sh:
+the Tools entries "WavPack player (USB)" and "WavPack player (SD card)" (their task is gamebub/firmware/src/wavplayer.rs, copied
+in by the script, as is the C player engine into components/wavplayer, named in Cargo.toml), the DAC's I2S rate setting, the UI
+status line, SD card browser and now-playing screen, and bigger USB serial buffers and transfers (sdkconfig.defaults). Apply to a clean v1.1.0
+checkout with: git apply firmware-player.patch
+
+diff --git a/firmware/handheld/Cargo.toml b/firmware/handheld/Cargo.toml
+index 7470313..0e76c51 100644
+--- a/firmware/handheld/Cargo.toml
++++ b/firmware/handheld/Cargo.toml
+@@ -94,5 +94,9 @@ bindings_header = "bindings_esp_tinyusb.h"
+ [[package.metadata.esp-idf-sys.extra_components]]
+ remote_component = { name = "espressif/tinyusb", version = "^0.19.0" }
+ 
++# WavPack player: the C player engine (copied into components/wavplayer by the WavPack FPGA repository's build_firmware.sh)
++[[package.metadata.esp-idf-sys.extra_components]]
++component_dirs = ["components/wavplayer"]
++
+ [patch.crates-io]
+ esp-idf-sys = { git = "https://github.com/esp-rs/esp-idf-sys.git", rev = "a9356d9" }
+diff --git a/firmware/handheld/res/ui/common.slint b/firmware/handheld/res/ui/common.slint
+index 83fe544..347ceb8 100644
+--- a/firmware/handheld/res/ui/common.slint
++++ b/firmware/handheld/res/ui/common.slint
+@@ -124,6 +124,26 @@ export global Backend {
+     callback tools-start-cart-reader();
+     callback tools-end-cart-reader();
+     callback tools-get-battery-info() -> BatteryInfo;
++    callback tools-start-wavplayer();
++    callback tools-end-wavplayer();
++    in property <string> wavplayer-status: "";
++    callback tools-start-wavplayer-sd();
++    callback tools-end-wavplayer-sd();
++    callback wavplayer-sd-selected(int);
++    callback wavplayer-sd-key(string);
++    in property <string> wavplayer-sd-path: "/";
++    in property <[FileListEntry]> wavplayer-sd-list: [];
++    in-out property <int> wavplayer-sd-index: 0;
++    // the now-playing screen (wavplayer.rs NowPlaying: each text wrapped there, with explicit line breaks); np-show: changed
++    // by the player when A starts a track (the screen switches to it)
++    in property <string> wavplayer-np-track: "Nothing playing";
++    in property <string> wavplayer-np-title: "";
++    in property <string> wavplayer-np-artist: "";
++    in property <string> wavplayer-np-album: "";
++    in property <string> wavplayer-np-time: "";
++    in property <float> wavplayer-np-progress: 0;
++    in property <string> wavplayer-np-format: "";
++    in property <int> wavplayer-np-show: 0;
+     callback core-list-fetch();
+     callback core-run(string);
+     callback core-file-select-selected(int);
+diff --git a/firmware/handheld/res/ui/screens/tools/tools.slint b/firmware/handheld/res/ui/screens/tools/tools.slint
+index c230f39..9631203 100644
+--- a/firmware/handheld/res/ui/screens/tools/tools.slint
++++ b/firmware/handheld/res/ui/screens/tools/tools.slint
+@@ -2,12 +2,89 @@ import { Global, ScreenId, Backend, BatteryInfo } from "../../common.slint";
+ import { ScreenBase } from "../../components/screen.slint";
+ import { TextListView } from "../../components/list_view.slint";
+ import { ControlHint } from "../../components/control_hint.slint";
++import { FileListView } from "../../components/file_list.slint";
++
++// The WavPack player's now-playing column (the SD card screen below). A component of
++// its own, made only while the now-playing screen shows (`if now-view`): built into the SD card screen, its elements made
++// that screen's component too big for the UI task's stack (a stack overflow as the player started). No
++// wrapping here: the player wraps each text to its lines (wavplayer.rs wrap_px), so the heights are known and nothing
++// overlaps. The texts that stay the same while a track plays are elements of their own, so each second only the time and
++// format text and the bar redraw.
++component WavNowColumn inherits Rectangle {
++    width: 120px;
++    height: 240px;
++    background: #E8E8E8;
++    Text {
++        x: 4px;
++        y: 4px;
++        width: 112px;
++        wrap: no-wrap;
++        overflow: clip;
++        color: #555555;
++        text: Backend.wavplayer-np-track;
++    }
++    np-title := Text {
++        x: 4px;
++        y: 24px;
++        width: 112px;
++        height: Backend.wavplayer-np-title == "" ? 0px : self.preferred-height;
++        wrap: no-wrap;
++        overflow: clip;
++        font-weight: 700;
++        text: Backend.wavplayer-np-title;
++    }
++    np-artist := Text {
++        x: 4px;
++        y: np-title.y + np-title.height + 4px;
++        width: 112px;
++        height: Backend.wavplayer-np-artist == "" ? 0px : self.preferred-height;
++        wrap: no-wrap;
++        overflow: clip;
++        text: Backend.wavplayer-np-artist;
++    }
++    Text {
++        x: 4px;
++        y: np-artist.y + np-artist.height + 4px;
++        width: 112px;
++        wrap: no-wrap;
++        overflow: clip;
++        color: #555555;
++        text: Backend.wavplayer-np-album;
++    }
++    // the progress bar, the time and the format: fixed at the bottom
++    Rectangle {
++        x: 4px;
++        y: 168px;
++        width: 112px;
++        height: 6px;
++        background: #AAAAAA;
++        Rectangle {
++            x: 0px;
++            y: 0px;
++            width: parent.width * max(0, min(1, Backend.wavplayer-np-progress));
++            height: parent.height;
++            background: #000000;
++        }
++    }
++    // the time, then the format (two lines): one element (fewer elements, a smaller component); its 3 lines are redrawn
++    // each second, ~45 glyphs
++    Text {
++        x: 4px;
++        y: 180px;
++        width: 112px;
++        wrap: no-wrap;
++        overflow: clip;
++        text: Backend.wavplayer-np-time + "\n" + Backend.wavplayer-np-format;
++    }
++}
+ 
+ export component ToolsScreen inherits ScreenBase {
+     in property <[string]> tools: [
+         "Mount SD Card over USB",
+         "FlashGBX Cartridge Backup / Restore",
+-        "Debug battery info"
++        "Debug battery info",
++        "WavPack player (USB)",
++        "WavPack player (SD card)"
+     ];
+     private property <int> selected-tool: -1;
+ 
+@@ -118,6 +195,193 @@ export component ToolsScreen inherits ScreenBase {
+             }
+         }
+ 
++        // WavPack player (USB): the player bitstream from the SD card, the PC's m5_host on the second USB serial port
++        if selected-tool == 3: FocusScope {
++            init => {
++                self.focus();
++                Backend.tools-start-wavplayer();
++            }
++            key-released(event) => {
++                if event.text == "Home" {
++                    Backend.tools-end-wavplayer();
++                    accept
++                } else {
++                    reject
++                }
++            }
++            VerticalLayout {
++                alignment: center;
++                spacing: 8px;
++                Text {
++                    horizontal-alignment: center;
++                    font-weight: 800;
++                    text: "WavPack player (USB)";
++                }
++                Text {
++                    horizontal-alignment: center;
++                    text: "Connect Game Bub to a computer and run m5_host\non its second USB serial port";
++                }
++                Text {
++                    horizontal-alignment: center;
++                    wrap: word-wrap;
++                    text: Backend.wavplayer-status;
++                }
++            }
++
++            ControlHint {
++                label: "Exit";
++                button: "home";
++                y: root.height - self.height - 8px;
++            }
++        }
++
++        // WavPack player (SD card): browse the SD card's folders and .wv files; A on a file plays the folder from it
++        if selected-tool == 4: sd-scope := FocusScope {
++            // Hack (as in CoreFileSelect) to call set-current-item when the player task selects an entry.
++            private property <int> _selected-index: Backend.wavplayer-sd-index;
++            changed _selected-index => {
++                sd-list.set-current-item(Backend.wavplayer-sd-index);
++            }
++            // The now-playing screen: the core's picture on the left (the cover, 120 x 120
++            // scaled by 4: the left 240 x 240 of the UI, left transparent), the track's details on the right. A on a file
++            // switches to it (the player changes wavplayer-np-show); B or X goes back to the browser, unchanged; X in the
++            // browser shows it again. A new track of the queue does not switch: the browser stays while it is in use.
++            private property <bool> now-view: false;
++            private property <int> _np-show: Backend.wavplayer-np-show;
++            changed _np-show => {
++                show-now(true);
++            }
++            function show-now(on: bool) {
++                now-view = on;
++                Global.ui-transparent = on;
++                Global.ui-status-bar = !on;
++                // the list (which has the focus) is hidden on the now-playing screen, and a hidden element gets no keys: this
++                // FocusScope takes the focus there, so X, B (and the player's keys) still arrive
++                if on {
++                    sd-scope.focus();
++                } else {
++                    sd-list.focus();
++                }
++            }
++            init => {
++                sd-list.focus();
++                Backend.tools-start-wavplayer-sd();
++            }
++            key-pressed(event) => {
++                if event.repeat {
++                    return reject;
++                }
++                if event.text == "x" {
++                    show-now(!now-view);
++                    accept
++                } else if event.text == "b" {
++                    if now-view {
++                        show-now(false);
++                    } else {
++                        Backend.wavplayer-sd-key("up");
++                    }
++                    accept
++                } else if event.text == "Start" {
++                    Backend.wavplayer-sd-key("pause");
++                    accept
++                } else if event.text == "Select" {
++                    Backend.wavplayer-sd-key("stop");
++                    accept
++                } else if event.text == Key.RightArrow {
++                    Backend.wavplayer-sd-key("next");
++                    accept
++                } else if event.text == Key.LeftArrow {
++                    Backend.wavplayer-sd-key("prev");
++                    accept
++                } else if event.text == "¡¢£¥©«®°»¿ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÑÒÓÔÕÖÙÚÛÜßàáâãäåæçèéêëìíîïñòóôõöùúûüÿŒœŸ–—‘’‚“”„•™" {
++                    // Never true. Slint's software renderer embeds only ASCII plus the characters of the UI's string literals, so
++                    // this literal makes it embed the font's Latin-1 / punctuation glyphs (flash only) for accented titles, artists
++                    // and file names; without it they render as gaps ("Bj rk"). A literal in a handler, not a hidden Text: an
++                    // element enlarges the screen's component (built on the UI task's stack, which then overflowed).
++                    reject
++                } else {
++                    reject
++                }
++            }
++            key-released(event) => {
++                if event.text == "Home" {
++                    now-view = false;
++                    Global.ui-transparent = false;
++                    Global.ui-status-bar = true;
++                    Backend.tools-end-wavplayer-sd();
++                    accept
++                } else {
++                    reject
++                }
++            }
++            // the now-playing column (120 x 240, right of the cover): made when shown, dropped when hidden (see WavNowColumn)
++            if now-view: WavNowColumn {
++                x: 240px - parent.absolute-position.x;
++                y: 0px - parent.absolute-position.y;
++            }
++            Rectangle {
++            width: 100%;
++            height: 100%;
++            visible: !now-view;
++            VerticalLayout {
++                height: 100%;
++                spacing: 2px;
++
++                Text {
++                    text: Backend.wavplayer-sd-path;
++                    overflow: elide;
++                }
++
++                Rectangle {
++                    border-width: 1px;
++                    border-color: black;
++                    vertical-stretch: 1;
++
++                    sd-list := FileListView {
++                        x: 0px;
++                        y: 0px;
++                        width: parent.width;
++                        height: parent.height;
++                        model: Backend.wavplayer-sd-list;
++                        wrap: true;
++                        on-item-selected(i) => {
++                            Backend.wavplayer-sd-index = i;
++                            Backend.wavplayer-sd-selected(i);
++                        }
++                    }
++                }
++
++                // a fixed number of lines (the player pads it), never wrapped: its height does not change, so a status update
++                // never moves the list (the renderer then redraws the whole screen at once; see wavplayer.rs STATUS_LINES).
++                // Clipped, not elided: elide put a "..." at the bottom left on the board (also with min-height
++                // below); the player cuts each line to fit itself (wavplayer.rs STATUS_LINE_CHARS).
++                Text {
++                    wrap: no-wrap;
++                    overflow: clip;
++                    min-height: self.preferred-height;
++                    vertical-stretch: 0;
++                    text: Backend.wavplayer-status;
++                }
++
++                HorizontalLayout {
++                    alignment: space-between;
++                    ControlHint {
++                        label: "Exit";
++                        button: "home";
++                    }
++                    ControlHint {
++                        label: "Up";
++                        button: "b";
++                    }
++                    ControlHint {
++                        label: "Play";
++                        button: "a";
++                    }
++                }
++            }
++            }
++        }
++
+         // Debug battery info
+         if selected-tool == 2: FocusScope {
+             private property <BatteryInfo> info;
+diff --git a/firmware/handheld/sdkconfig.defaults b/firmware/handheld/sdkconfig.defaults
+index bb29f9a..14fcc0d 100644
+--- a/firmware/handheld/sdkconfig.defaults
++++ b/firmware/handheld/sdkconfig.defaults
+@@ -7,7 +7,9 @@ CONFIG_ESP32S3_INSTRUCTION_CACHE_32KB=y
+ CONFIG_ESP32S3_DATA_CACHE_32KB=y
+ 
+ # Rust often needs a bit of an extra main task stack size compared to C (the default is 3K)
+-CONFIG_ESP_MAIN_TASK_STACK_SIZE=20480
++# WavPack player: the main task runs the UI (Slint's renderer); 20480 left 1,696 bytes free at the player's start (heapwatch),
++# and a hidden Text element overflowed it: 24576
++CONFIG_ESP_MAIN_TASK_STACK_SIZE=24576
+ 
+ # Use this to set FreeRTOS kernel tick frequency to 1000 Hz (100 Hz by default).
+ # This allows to use 1 ms granuality for thread sleeps (10 ms by default).
+@@ -36,10 +38,25 @@ CONFIG_TINYUSB_MSC_ENABLED=y
+ CONFIG_TINYUSB_MSC_BUFSIZE=8192
+ CONFIG_TINYUSB_CDC_ENABLED=y
+ CONFIG_TINYUSB_CDC_COUNT=2
+-CONFIG_TINYUSB_CDC_RX_BUFSIZE=1024
++# WavPack player (USB): bigger CDC buffers (upstream: 1024 / 1024). TinyUSB's buffers are static, for both
++# CDC ports, in every mode, so they stay at 2048 / 1024 (8192 / 4096 cost ~22 KB of RAM); the 512-byte transfers
++# below raise the link from ~490 to ~790 KB/s
++CONFIG_TINYUSB_CDC_RX_BUFSIZE=2048
+ CONFIG_TINYUSB_CDC_TX_BUFSIZE=1024
+-CONFIG_TINYUSB_CDC_EP_BUFSIZE=64
++# WavPack player (USB): 512-byte transfers (8 packets each; the descriptors keep 64-byte packets), so TinyUSB does not re-arm
++# the endpoint after every 64-byte packet (that capped the link near 500 KB/s)
++CONFIG_TINYUSB_CDC_EP_BUFSIZE=512
+ CONFIG_TINYUSB_VENDOR_ENABLED=y
+ CONFIG_TINYUSB_VENDOR_COUNT=1
+ CONFIG_TINYUSB_VENDOR_RX_BUFSIZE=0
+ CONFIG_TINYUSB_VENDOR_TX_BUFSIZE=0
++# WavPack player: FatFS fast seek for files opened read-only (a cluster map made at open). Without it every backward seek walks
++# the FAT chain from the start of the file; the player reads a little ahead (the next block's header) and comes back, and on a
++# 250 MB DSD256 file the card's read speed fell from 8.5 to 4.9 MB/s as playback went on.
++CONFIG_FATFS_USE_FASTSEEK=y
++CONFIG_FATFS_FAST_SEEK_BUFFER_SIZE=64
++# WavPack player: memory diagnostics (components/wavplayer/heapwatch.c, built in with build_firmware.sh --diag): heap hooks
++# (every allocation and free; without --diag the hooks are empty functions) and FreeRTOS's task list (every task's least
++# free stack)
++CONFIG_HEAP_USE_HOOKS=y
++CONFIG_FREERTOS_USE_TRACE_FACILITY=y
+diff --git a/firmware/handheld/src/device/drivers/dac.rs b/firmware/handheld/src/device/drivers/dac.rs
+index 1b37d84..d747ae1 100644
+--- a/firmware/handheld/src/device/drivers/dac.rs
++++ b/firmware/handheld/src/device/drivers/dac.rs
+@@ -203,6 +203,38 @@ where
+         Ok(())
+     }
+ 
++    /// Set up the DAC for a core that drives I2S itself (the WavPack player): standard I2S, 32-bit words, BCLK / WCLK inputs,
++    /// MCLK = 128 x `n` x fs (n = 1 at 176.4 / 192 kHz ... 32 at 6 kHz; the player's MCLK is its audio clock / 2).
++    ///
++    /// NDAC = 1, MDAC = 4, DOSR = 32 x n, so DOSR x fs = MCLK / 4 = 5.6 MHz (44.1 kHz family) or 6.1 MHz (48 kHz family), inside
++    /// 2.8 .. 6.2 MHz, and DAC_MOD_CLK = MCLK / 4 is below its 6.758 MHz limit. Filter C (PRB_P17, resource class 3) for n = 1, which
++    /// is what the 192 kHz filter is for; filter B (PRB_P7, resource class 6) otherwise. MDAC x DOSR / 32 = 4 x n meets either.
++    /// DOSR 1024 (n = 32) is written as 0. The DAC is muted and powered down while the dividers change (the data sheet's order:
++    /// MDAC before NDAC), then powered up again and unmuted unless the volume is 0.
++    pub fn set_i2s_rate(&mut self, n: u32) -> Result<(), Error> {
++        let n = n.clamp(1, 32);
++        let dosr = 32 * n;
++        let prb = if n == 1 { 17 } else { 7 };
++
++        self.write_reg(0, 0x40, 0x0C)?; // mute left and right
++        self.write_reg(0, 0x3F, 0x14)?; // DAC channels powered down (data paths unchanged)
++        std::thread::sleep(Duration::from_millis(5));
++        self.write_reg(0, 0x0C, 0x04)?; // MDAC = 4, powered down
++        self.write_reg(0, 0x0B, 0x01)?; // NDAC = 1, powered down
++        self.write_reg(0, 0x0D, ((dosr >> 8) & 0x03) as u8)?;
++        self.write_reg(0, 0x0E, (dosr & 0xFF) as u8)?;
++        self.write_reg(0, 0x1B, 0x30)?; // I2S, 32-bit words, BCLK and WCLK inputs
++        self.write_reg(0, 0x3C, prb)?;
++        self.write_reg(0, 0x0B, 0x81)?; // NDAC powered up
++        self.write_reg(0, 0x0C, 0x84)?; // MDAC powered up
++        self.write_reg(0, 0x3F, 0xD4)?; // DAC channels powered up, left = left data, right = right data
++        std::thread::sleep(Duration::from_millis(5));
++        if !self.mute {
++            self.write_reg(0, 0x40, 0x00)?;
++        }
++        Ok(())
++    }
++
+     /// Get the volume level
+     pub fn get_volume(&self) -> u8 {
+         self.volume
+diff --git a/firmware/handheld/src/main.rs b/firmware/handheld/src/main.rs
+index a754d68..de7d680 100644
+--- a/firmware/handheld/src/main.rs
++++ b/firmware/handheld/src/main.rs
+@@ -23,6 +23,7 @@ mod led;
+ mod power;
+ pub mod ui;
+ mod util;
++mod wavplayer;
+ mod worker;
+ 
+ enum StartupAction {
+diff --git a/firmware/handheld/src/ui/mod.rs b/firmware/handheld/src/ui/mod.rs
+index 1533f1c..73f7d05 100644
+--- a/firmware/handheld/src/ui/mod.rs
++++ b/firmware/handheld/src/ui/mod.rs
+@@ -94,6 +94,41 @@ pub enum Message {
+     CoreLoadProgress(f32),
+     /// Core settings
+     CoreSettingsList(Vec<CoreSettingUiItem>),
++    /// WavPack player (Tools) status text
++    WavPlayerStatus(String),
++    /// WavPack player (SD card): a folder's listing (names, is-folder) and the entry to select
++    WavPlayerList {
++        path: String,
++        entries: crate::wavplayer::Listing,
++        selected: usize,
++    },
++    /// WavPack player (SD card): the now-playing screen's texts (only the changed ones are set: an unchanged text is not redrawn)
++    WavPlayerNow(Box<crate::wavplayer::NowPlaying>),
++    /// WavPack player (SD card): switch to the now-playing screen (A started a track)
++    WavPlayerShowNow,
++}
++
++/// The WavPack player's folder listing as a list model (shares the player task's copy; see wavplayer::Listing)
++struct WavListModel(crate::wavplayer::Listing);
++
++impl ::slint::Model for WavListModel {
++    type Data = slint::FileListEntry;
++
++    fn row_count(&self) -> usize {
++        self.0.len()
++    }
++
++    fn row_data(&self, row: usize) -> Option<Self::Data> {
++        // names shortened for the screen (each glyph costs the renderer memory; see wavplayer::short_text)
++        self.0.get(row).map(|(name, is_dir)| slint::FileListEntry {
++            name: crate::wavplayer::short_text(name, crate::wavplayer::list_name_chars()).as_ref().into(),
++            icon: if *is_dir { slint::FileIcon::Folder } else { slint::FileIcon::Blank },
++        })
++    }
++
++    fn model_tracker(&self) -> &dyn ::slint::ModelTracker {
++        &()
++    }
+ }
+ 
+ /// Send a message to the UI thread.
+@@ -456,6 +491,58 @@ impl UI {
+             Message::CoreSettingsList(items) => {
+                 self.state.borrow_mut().game_settings_list(items);
+             }
++            Message::WavPlayerStatus(text) => {
++                self.root
++                    .global::<slint::Backend>()
++                    .set_wavplayer_status(text.into());
++            }
++            Message::WavPlayerNow(np) => {
++                let b = self.root.global::<slint::Backend>();
++                if b.get_wavplayer_np_track().as_str() != np.track {
++                    b.set_wavplayer_np_track(np.track.as_str().into());
++                }
++                if b.get_wavplayer_np_title().as_str() != np.title {
++                    b.set_wavplayer_np_title(np.title.as_str().into());
++                }
++                if b.get_wavplayer_np_artist().as_str() != np.artist {
++                    b.set_wavplayer_np_artist(np.artist.as_str().into());
++                }
++                if b.get_wavplayer_np_album().as_str() != np.album {
++                    b.set_wavplayer_np_album(np.album.as_str().into());
++                }
++                if b.get_wavplayer_np_time().as_str() != np.time {
++                    b.set_wavplayer_np_time(np.time.as_str().into());
++                }
++                if b.get_wavplayer_np_progress() != np.progress {
++                    b.set_wavplayer_np_progress(np.progress);
++                }
++                if b.get_wavplayer_np_format().as_str() != np.format {
++                    b.set_wavplayer_np_format(np.format.as_str().into());
++                }
++            }
++            Message::WavPlayerShowNow => {
++                let b = self.root.global::<slint::Backend>();
++                b.set_wavplayer_np_show(b.get_wavplayer_np_show().wrapping_add(1));
++            }
++            Message::WavPlayerList {
++                path,
++                entries,
++                selected,
++            } => {
++                let backend = self.root.global::<slint::Backend>();
++                backend.set_wavplayer_sd_path(path.into());
++                backend.set_wavplayer_sd_index(-1);
++                // the player's own listing, shared: rows are made only for the entries on screen
++                backend.set_wavplayer_sd_list(::slint::ModelRc::new(WavListModel(entries)));
++                // As for the cores' file list: the FileListView can only move to an entry once it has rendered the new list.
++                let root = self.root.as_weak();
++                ::slint::Timer::single_shot(Duration::from_millis(1), move || {
++                    if let Some(root) = root.upgrade() {
++                        root.global::<slint::Backend>()
++                            .set_wavplayer_sd_index(selected as i32);
++                    }
++                });
++            }
+         }
+     }
+ }
+diff --git a/firmware/handheld/src/ui/state/tools.rs b/firmware/handheld/src/ui/state/tools.rs
+index 9d24373..5222648 100644
+--- a/firmware/handheld/src/ui/state/tools.rs
++++ b/firmware/handheld/src/ui/state/tools.rs
+@@ -30,6 +30,37 @@ impl UiState {
+             Device::lock().reboot();
+         });
+ 
++        backend.on_tools_start_wavplayer(move || {
++            usb::configure_usb(usb::UsbMode::ConsoleAndSerial).expect("USB setup failed");
++            crate::wavplayer::start_task(1);
++        });
++        backend.on_tools_end_wavplayer(move || {
++            usb::configure_usb(usb::UsbMode::ConsoleOnly).expect("USB teardown failed");
++            Device::lock().reboot();
++        });
++
++        backend.on_tools_start_wavplayer_sd(move || {
++            crate::wavplayer::start_sd_task();
++        });
++        backend.on_tools_end_wavplayer_sd(move || {
++            Device::lock().reboot();
++        });
++        backend.on_wavplayer_sd_selected(move |index| {
++            crate::wavplayer::command(crate::wavplayer::Command::Open(index.max(0) as usize));
++        });
++        backend.on_wavplayer_sd_key(move |key| {
++            use crate::wavplayer::Command;
++            let c = match key.as_str() {
++                "up" => Command::Up,
++                "pause" => Command::PauseResume,
++                "stop" => Command::Stop,
++                "next" => Command::Next,
++                "prev" => Command::Prev,
++                _ => return,
++            };
++            crate::wavplayer::command(c);
++        });
++
+         backend.on_tools_get_battery_info(move || {
+             let mut device = Device::lock();
+             BatteryInfo {

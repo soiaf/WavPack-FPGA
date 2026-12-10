@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: BSD-3-Clause
+// sd_link.cst -- Tang Console 138K: the FPGA's SD card reader for the BL616 (sd_link_top.v; pins as link_test.cst). UART to the BL616 (Console schematic 32001B: FPGA_UART.RX V14 <- BL616
+// GPIO28, FPGA_UART.TX U15 -> GPIO27), HDMI on bank 3 (DVI-A pins; LVCMOS33D emulated LVDS, as TangCore's console.cst).
+IO_LOC "sys_clk" V22;
+IO_PORT "sys_clk" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
+IO_LOC "uart_rx" V14;
+IO_PORT "uart_rx" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+IO_LOC "uart_tx" U15;
+IO_PORT "uart_tx" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8;
+IO_LOC "tmds_clk_p" G15,G16;
+IO_PORT "tmds_clk_p" IO_TYPE=LVCMOS33D PULL_MODE=NONE;
+IO_LOC "tmds_d_p[0]" J14,H14;
+IO_PORT "tmds_d_p[0]" IO_TYPE=LVCMOS33D PULL_MODE=NONE;
+IO_LOC "tmds_d_p[1]" J15,H15;
+IO_PORT "tmds_d_p[1]" IO_TYPE=LVCMOS33D PULL_MODE=NONE;
+IO_LOC "tmds_d_p[2]" K17,J17;
+IO_PORT "tmds_d_p[2]" IO_TYPE=LVCMOS33D PULL_MODE=NONE;
+// The microSD card in SPI mode (on the FPGA's side of its switch; sd_spi.v): CLK V15, CMD Y16 (MOSI), D0 AA15 (MISO),
+// D3 W15 (CS); the card side has 10K pull-ups.
+IO_LOC "sd_clk" V15;
+IO_PORT "sd_clk" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8;
+IO_LOC "sd_cmd" Y16;
+IO_PORT "sd_cmd" IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=8;
+IO_LOC "sd_d0" AA15;
+IO_PORT "sd_d0" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+IO_LOC "sd_d3" W15;
+IO_PORT "sd_d3" IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=8;

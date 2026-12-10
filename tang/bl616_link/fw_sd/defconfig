@@ -1,0 +1,20 @@
+
+CONFIG_VSNPRINTF_NANO       =n
+CONFIG_VSNPRINTF_FLOAT      =y
+CONFIG_VSNPRINTF_FLOAT_EX   =y
+CONFIG_VSNPRINTF_LONG_LONG  =y
+CONFIG_SCANF_FLOAT          =y
+CONFIG_SCANF_FLOAT_EX       =y
+
+CONFIG_BFLB_LOG              =y
+CONFIG_LOG_LEVEL             =1
+CONFIG_LOG_NCOLOR            =y
+
+#CONFIG_LOG_DISABLE          =n
+#CONFIG_ASSERT_DISABLE       =n
+#CONFIG_LOG_LEVEL            =3
+#CONFIG_LOG_POOL_SIZE        =1024
+#CONFIG_LOG_NCOLOR           =n
+
+# SD card on the BL616's SD host, without interrupts (no OS); the drivers are our copies in sdh/ (not CONFIG_BSP_SDH_SD)
+CONFIG_BSP_SDH_OSAL_POLLING_MODE =y

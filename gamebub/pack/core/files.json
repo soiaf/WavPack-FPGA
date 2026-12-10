@@ -1,0 +1,14 @@
+{
+  "files": [
+    {
+      "id": 0,
+      "label": "Music pack",
+      "user_selected": true,
+      "extensions": ["wvpak"],
+      "optional": false,
+      "read_only": true,
+      "on_demand": true,
+      "max_transfer_speed": 10000
+    }
+  ]
+}

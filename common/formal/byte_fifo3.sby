@@ -1,0 +1,22 @@
+# stream_byte_fifo3 against its specification (common/formal/stream_byte_fifo3_fv.vh): sby -f byte_fifo3.sby
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+prove: depth 6
+cover: mode cover
+cover: depth 20
+
+[engines]
+smtbmc yices
+
+[script]
+read_verilog -formal -sv -D FORMAL -D FIFO3_TOP -I . stream_byte_fifo3.v
+chparam -set AW 12 stream_byte_fifo3
+prep -top stream_byte_fifo3
+
+[files]
+../rtl/stream_byte_fifo3.v
+stream_byte_fifo3_fv.vh

@@ -1,0 +1,23 @@
+# stream_byte_fifo_sd (stage FIFO -> SDRAM ring -> front FIFO), bounded: sby -f byte_fifo_sd.sby
+[tasks]
+bmc
+cover
+
+[options]
+bmc: mode bmc
+bmc: depth 24
+cover: mode cover
+cover: depth 24
+
+[engines]
+smtbmc bitwuzla
+
+[script]
+read_verilog -formal -sv -D FORMAL -I . stream_byte_fifo3.v stream_byte_fifo_sd.v fifo_sd_harness.v
+prep -top fifo_sd_harness
+
+[files]
+../rtl/stream_byte_fifo3.v
+../rtl/stream_byte_fifo_sd.v
+stream_byte_fifo3_fv.vh
+fifo_sd_harness.v

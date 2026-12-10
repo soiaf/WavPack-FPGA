@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.bat text eol=crlf
+*.bit binary
+*.wv binary
+*.wvc binary
+*.pdf binary
+*.npz binary
+VERSION export-subst

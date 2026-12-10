@@ -1,0 +1,25 @@
+# dsd_sink (native DSD output) against its specification (common/formal/dsd_sink_fv.vh): sby -f dsd_sink.sby
+# RAMP_LOG2 1 / RAMP_TOP 3: a short ramp, and for the covers CDIV0 1 (the idle pattern at the DSD256 rate before the first
+# frame), so that the cover traces reach playback quickly. The proof runs with the build's parameters.
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+prove: depth 12
+cover: mode cover
+cover: depth 330
+
+[engines]
+smtbmc yices
+
+[script]
+read_verilog -formal -sv -D FORMAL -I . dsd_sink.v crc32_frame.v
+cover: chparam -set RAMP_LOG2 1 -set RAMP_TOP 3 -set CDIV0 1 dsd_sink
+prep -top dsd_sink
+
+[files]
+../rtl/dsd/dsd_sink.v
+../rtl/crc32_frame.v
+dsd_sink_fv.vh

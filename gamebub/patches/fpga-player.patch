@@ -1,0 +1,82 @@
+SPDX-License-Identifier: CERN-OHL-S-2.0
+Game Bub FPGA platform (github.com/elipsitz/gamebub v1.1.0) changes for the WavPack player, applied by gamebub/build_player.sh:
+an optional core interface AudioI2sV0 (the core drives the DAC's I2S pins itself), and extra Verilog / XDC files and defines
+for build_core.py from the environment (GAMEBUB_EXTRA_FILES, GAMEBUB_EXTRA_DEFINES). Upstream cores are unaffected.
+Apply to a clean v1.1.0 checkout with: git apply fpga-player.patch
+
+diff --git a/fpga/scripts/build_core.py b/fpga/scripts/build_core.py
+index 851e111..a361e2d 100644
+--- a/fpga/scripts/build_core.py
++++ b/fpga/scripts/build_core.py
+@@ -156,6 +156,9 @@ def build(
+             dir = Path(dir)
+             for file in dir_files:
+                 all_files.append(dir / file)
++    # Extra files and Verilog defines from the environment (absolute paths, separated by os.pathsep), for cores whose Verilog
++    # lives in several places outside this repository: GAMEBUB_EXTRA_FILES, GAMEBUB_EXTRA_DEFINES (names).
++    all_files.extend(Path(f) for f in os.environ.get("GAMEBUB_EXTRA_FILES", "").split(os.pathsep) if f)
+ 
+     for file in all_files:
+         spec = EXTENSION_FILE_TYPES.get(file.suffix.lower())
+@@ -171,7 +174,7 @@ def build(
+     # Set Verilog defines
+     parameters = {
+         name: {"datatype": "bool", "paramtype": "vlogdefine", "default": True}
+-        for name in target.verilog_defines
++        for name in target.verilog_defines + [d for d in os.environ.get("GAMEBUB_EXTRA_DEFINES", "").split(os.pathsep) if d]
+     }
+ 
+     # Run Vivado (via Edalize)
+diff --git a/fpga/src/main/scala/net/gamebub/framework/interface/AudioI2sV0.scala b/fpga/src/main/scala/net/gamebub/framework/interface/AudioI2sV0.scala
+new file mode 100644
+index 0000000..e59e064
+--- /dev/null
++++ b/fpga/src/main/scala/net/gamebub/framework/interface/AudioI2sV0.scala
+@@ -0,0 +1,15 @@
++package net.gamebub.framework.interface
++
++import chisel3._
++
++/**
++ * Audio as I2S signals made by the core itself (instead of AudioV0's samples at the platform's fixed 48 kHz).
++ * The core drives the DAC's MCLK, BCLK, WCLK and data pins; it is responsible for programming nothing else: the DAC's
++ * configuration (clock dividers, interface format) stays with the MCU.
++ */
++class AudioI2sV0 extends Bundle {
++  val mclk = Output(Bool())
++  val bclk = Output(Bool())
++  val wclk = Output(Bool())
++  val data = Output(Bool())
++}
+diff --git a/fpga/src/main/scala/platform/handheld/HandheldTop.scala b/fpga/src/main/scala/platform/handheld/HandheldTop.scala
+index 95f88e6..3c6b4b0 100644
+--- a/fpga/src/main/scala/platform/handheld/HandheldTop.scala
++++ b/fpga/src/main/scala/platform/handheld/HandheldTop.scala
+@@ -270,6 +270,13 @@ class HandheldTop[T <: Core](coreFactory: () => T, revision: Revision) extends M
+     }
+   }
+ 
++  // Audio, I2S driven by the core itself (optional; e.g. a core with its own audio clocks)
++  val coreAudioI2s: Option[AudioI2sV0] = core.getInterface("audioI2s") match {
++    case Some(i2s: AudioI2sV0) => Some(i2s)
++    case Some(x) => throw new CoreException("Unknown 'audioI2s': " + x.getClass())
++    case None => None
++  }
++
+   // Host
+   val coreHostInterface = Wire(new MemoryInterface(addressWidth = 32, dataWidth = 32))
+   val coreCommandHost = Wire(new HostV0.CommandChannel)
+@@ -845,6 +852,13 @@ class HandheldTop[T <: Core](coreFactory: () => T, revision: Revision) extends M
+     io.dac.bclk := regBitClock
+     io.dac.data := regSample(regSample.getWidth - 1)
+   }
++  // A core with its own I2S drives the DAC pins directly (the 48 kHz path above is then unused).
++  coreAudioI2s.foreach { i2s =>
++    io.dac.mclk := i2s.mclk
++    io.dac.wclk := i2s.wclk
++    io.dac.bclk := i2s.bclk
++    io.dac.data := i2s.data
++  }
+ 
+   //////////////////////////////////
+   // Vibrate

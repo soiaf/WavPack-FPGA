@@ -1,0 +1,22 @@
+# stream_desc_q against its specification (common/formal/stream_desc_q_fv.vh): sby -f desc_q.sby
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+prove: depth 8
+cover: mode cover
+cover: depth 30
+
+[engines]
+smtbmc yices
+
+[script]
+read_verilog -formal -sv -D FORMAL -I . stream_desc_q.v
+chparam -set NS_LOG2 2 stream_desc_q
+prep -top stream_desc_q
+
+[files]
+../rtl/stream_desc_q.v
+stream_desc_q_fv.vh

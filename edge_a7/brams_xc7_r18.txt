@@ -1,0 +1,64 @@
+# brams_xc7_r18.txt: yosys's brams_xc4v.txt (Series 7 part, HAS_SIZE_36 variant) with only the HALF (18 Kb, RAMB18E1) modes.
+# Used by build_oss_a7.py `bram18`: nextpnr-xilinx (openXC7 release 2026-10-11) times RAMB18E1 outputs but not RAMB36E1
+# outputs, so with RAMB18 only every block-RAM read path is in the timing report. Larger memories become several RAMB18.
+
+ram block $__XILINX_BLOCKRAM_TDP_ {
+	byte 9;
+	option "MODE" "HALF" {
+		abits 14;
+		widths 1 2 4 9 18 per_port;
+		cost 129;
+	}
+	init any;
+	port srsw "A" "B" {
+		option "MODE" "HALF" {
+			width mix;
+		}
+		clock posedge;
+		clken;
+		rdsrst any gated_clken;
+		rdinit any;
+		portoption "WRITE_MODE" "NO_CHANGE" {
+			rdwr no_change;
+		}
+		portoption "WRITE_MODE" "WRITE_FIRST" {
+			rdwr new;
+		}
+		portoption "WRITE_MODE" "READ_FIRST" {
+			rdwr old;
+			wrtrans all old;
+		}
+		optional_rw;
+	}
+}
+
+ram block $__XILINX_BLOCKRAM_SDP_ {
+	byte 9;
+	option "MODE" "HALF" {
+		abits 14;
+		widths 1 2 4 9 18 36 per_port;
+		cost 129;
+	}
+	init any;
+	port sw "W" {
+		ifndef HAS_MIXWIDTH_SDP {
+			option "MODE" "HALF" width 36;
+		}
+		clock posedge;
+		clken;
+		option "WRITE_MODE" "READ_FIRST" {
+			wrtrans all old;
+		}
+		optional;
+	}
+	port sr "R" {
+		ifndef HAS_MIXWIDTH_SDP {
+			option "MODE" "HALF" width 36;
+		}
+		clock posedge;
+		clken;
+		rdsrst any gated_clken;
+		rdinit any;
+		optional;
+	}
+}

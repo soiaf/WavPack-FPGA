@@ -1,0 +1,11 @@
+{
+  "min_firmware": "1.1.0",
+  "metadata": {
+    "id": "WavPack.Player",
+    "name": "WavPack Player",
+    "author": "wavpack_fpga"
+  },
+  "bitstreams": [
+    { "target": "gamebub_rev4", "filename": "wavpack.bit" }
+  ]
+}

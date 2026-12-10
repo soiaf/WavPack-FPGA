@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The PC test of src/wavtags.rs (the player's tag reader): cargo test   (in this folder; GPL-3.0-only like the firmware)
+[package]
+name = "wavtags_test"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+publish = false
+
+[lib]
+path = "../src/wavtags.rs"
+
+[[bin]]
+name = "wavtags"
+path = "main.rs"

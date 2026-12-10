@@ -1,0 +1,7 @@
+/mkwvpak
+/wvpak_check
+/*.exe
+/*.obj
+/build_pack/
+/menu/menu.elf
+/menu/menu.bin

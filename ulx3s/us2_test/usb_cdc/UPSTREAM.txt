@@ -1,0 +1,4 @@
+ulixxe/usb_cdc (USB 2.0 full-speed CDC-ACM device with its own soft PHY), MIT licence (LICENSE in this folder).
+Source: https://github.com/ulixxe/usb_cdc  commit 6798bf4 ("Registered clk_gate to easy timing closure.")
+Files: usb_cdc/*.v copied unchanged. ../sim/usb_tasks.v, usb_rx_tasks.v, sim_tasks.v, usb_test_1ch.v are the upstream
+USB host model and enumeration test from examples/common/hdl (same licence), also unchanged.

@@ -1,0 +1,22 @@
+# stream_frame_rx against its specification (common/formal/stream_frame_rx_fv.vh): sby -f frame_rx.sby
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+prove: depth 12
+cover: mode cover
+cover: depth 40
+
+[engines]
+smtbmc yices
+
+[script]
+read_verilog -formal -sv -D FORMAL -I . stream_frame_rx.v
+chparam -set RX_TIMEOUT 3 stream_frame_rx
+prep -top stream_frame_rx
+
+[files]
+../rtl/stream_frame_rx.v
+stream_frame_rx_fv.vh

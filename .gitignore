@@ -1,0 +1,37 @@
+# generated: simulation cases, build outputs, simulator and compiler output
+/p/
+/pfull/
+/p_ref/
+/wv_corrupt/
+/build_*/
+build_oss*/
+build_a7/
+*.vvp
+*.log
+*.exe
+*.obj
+*.o
+__pycache__/
+# large music test files: keep them outside the repository (gen_m5_cases.py --wv FOLDER, or a local wv/ folder)
+/wv/
+/m5_host
+/m5_dev
+/m5_emu
+/wv_scan
+/us2_soak
+/wvc_check
+/uart_soak
+/dsd_hwcheck
+/dsd_check
+/dsd_pcm_gen
+gamebub/upstream/
+gamebub/app.bin
+gamebub/custom.uf2
+/build_cov/
+/build_dfz/
+/build_formal/
+/common/formal/*/
+
+# Gowin build output (gw_sh / IDE) in the Tang folders
+tang/**/impl/
+tang/**/*.gprj.user

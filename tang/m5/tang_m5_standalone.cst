@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: BSD-3-Clause
+// tang_m5_standalone.cst -- the STANDALONE build's extra pins (build.tcl appends it): the microSD card in SPI mode on the
+// FPGA's side of the card's switch (Console schematic 32001B, sheet SDIO_CARD; tang/bl616_link/README.md tests 3 / 3b) and
+// the HDMI port (DVI; LVCMOS33D emulated LVDS, as tang/bl616_link/link_test.cst).
+IO_LOC "sd_clk" V15;
+IO_PORT "sd_clk" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8;
+IO_LOC "sd_cmd" Y16;
+IO_PORT "sd_cmd" IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=8;
+IO_LOC "sd_d0" AA15;
+IO_PORT "sd_d0" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+IO_LOC "sd_d3" W15;
+IO_PORT "sd_d3" IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=8;
+IO_LOC "tmds_clk_p" G15,G16;
+IO_PORT "tmds_clk_p" IO_TYPE=LVCMOS33D PULL_MODE=NONE;
+IO_LOC "tmds_d_p[0]" J14,H14;
+IO_PORT "tmds_d_p[0]" IO_TYPE=LVCMOS33D PULL_MODE=NONE;
+IO_LOC "tmds_d_p[1]" J15,H15;
+IO_PORT "tmds_d_p[1]" IO_TYPE=LVCMOS33D PULL_MODE=NONE;
+IO_LOC "tmds_d_p[2]" K17,J17;
+IO_PORT "tmds_d_p[2]" IO_TYPE=LVCMOS33D PULL_MODE=NONE;
+// the two bottom USB-A ports (gamepads; TangCore's Console constraints, "usb1 is on the left"; tang/gamepad_test)
+IO_LOC "usb1_dp" H13;
+IO_PORT "usb1_dp" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
+IO_LOC "usb1_dn" G13;
+IO_PORT "usb1_dn" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
+IO_LOC "usb2_dp" M15;
+IO_PORT "usb2_dp" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
+IO_LOC "usb2_dn" M16;
+IO_PORT "usb2_dn" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
+// the HDMI connector's DDC (I2C to the screen's EDID) and hot-plug detect (schematic 32001B; which of M13 / L13 is SCL is found at
+// run time by ddc_edid.v). Open drain: the board pulls them up; the weak pull-ups here only help.
+IO_LOC "ddc_a" M13;
+IO_PORT "ddc_a" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+IO_LOC "ddc_b" L13;
+IO_PORT "ddc_b" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+IO_LOC "hdmi_hpd" K13;
+IO_PORT "hdmi_hpd" IO_TYPE=LVCMOS33 PULL_MODE=DOWN;
