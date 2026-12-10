@@ -1,10 +1,8 @@
 BSD 3-Clause License
 
 Copyright (c) 2026, Peter McQuillan
+Copyright (c) 1998 - 2024, David Bryant / Conifer Software
 All rights reserved.
-
-Parts of the decoder are derived from WavPack:
-Copyright (c) 1998 - 2024 David Bryant / Conifer Software (see common/c/license.txt).
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are met:
@@ -30,6 +28,3 @@ SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
 CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-
-This licence covers the repository except where a folder or file says
-otherwise; see LICENSES.md for those parts and the third-party components.
